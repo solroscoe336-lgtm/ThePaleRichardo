@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: #100e0e;
+    color: #9a8a8a;
+    font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif;
+    font-weight: 400; font-size: 0.92rem; line-height: 1.8;
+    cursor: default; overflow-x: hidden;
+  }
+
+  /* === Custom Cursor === */
+  .cursor {
+    position: fixed; width: 20px; height: 20px; border-radius: 50%;
+    border: 1px solid rgba(200,140,140,0.4); pointer-events: none; z-index: 999;
+    transition: transform 0.08s ease, border-color 0.3s;
+    transform: translate(-50%,-50%);
+  }
+  .cursor-dot {
+    position: fixed; width: 4px; height: 4px; border-radius: 50%;
+    background: rgba(220,160,160,0.6); pointer-events: none; z-index: 999;
+    transform: translate(-50%,-50%);
+  }
+  .cursor.hover { transform: translate(-50%,-50%) scale(1.8); border-color: rgba(200,140,140,0.7); }
+
+  /* === Fixed Layers === */
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 100;
+    background: radial-gradient(ellipse at 50% 25%, transparent 25%, rgba(3,1,1,0.50) 85%);
+  }
+  body::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 101; opacity: 0.05;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 200px;
+    animation: grain 0.5s steps(3) infinite;
+  }
+  @keyframes grain { 0%,100% { transform: translate(0,0); } 33% { transform: translate(-3px,1px); } 66% { transform: translate(2px,-2px); } }
+
+  /* === Mouse-follow spotlight === */
+  .mouse-spotlight {
+    position: fixed; width: 600px; height: 600px; border-radius: 50%; pointer-events: none; z-index: 0;
+    background: radial-gradient(circle, rgba(180,60,50,0.10) 0%, transparent 65%);
+    transform: translate(-50%,-50%); transition: left 0.4s ease-out, top 0.4s ease-out;
+    will-change: left, top;
+  }
+
+  .container { max-width: 1200px; margin: 0 auto; padding: 0 48px; position: relative; z-index: 1; }
+
+  /* === Animated waveform strips === */
+  .waveform {
+    position: fixed; left: 0; right: 0; height: 100px; z-index: 0; pointer-events: none; opacity: 0.12;
+  }
+  .waveform.top-wf { top: 30%; }
+  .waveform.bottom-wf { bottom: 20%; }
+  .wave-bar { animation: pulse 2s ease-in-out infinite; }
+  .wave-bar:nth-child(odd) { animation-delay: 0.2s; animation-duration: 1.8s; }
+  .wave-bar:nth-child(3n) { animation-delay: 0.5s; animation-duration: 2.2s; }
+  @keyframes pulse { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(1.8); } }
+
+  /* === Film edges === */
+  .film-edge {
+    position: fixed; top: 0; bottom: 0; width: 28px; z-index: 2; pointer-events: none;
+  }
+  .film-edge.left { left: 0; } .film-edge.right { right: 0; }
+  .film-edge .hole {
+    width: 14px; height: 20px; border-radius: 3px; margin: 14px auto 28px;
+    background: rgba(80,40,30,0.22); border: 1px solid rgba(120,70,60,0.12);
+    transition: background 0.3s;
+  }
+  .film-edge .hole:nth-child(3n) { background: rgba(130,50,35,0.26); }
+  @media (max-width: 1300px) { .film-edge { display: none; } }
+
+  /* === Nav === */
+  .nav { display: flex; justify-content: flex-end; align-items: center;
+    padding: 28px 0; border-bottom: 1px solid #1e1818; margin-bottom: 80px; position: relative; z-index: 1;
+    animation: fadeDown 0.8s ease both; }
+
+  .nav-links { display: flex; gap: 32px; list-style: none; }
+  .nav-links a { color: #7b6b5b; text-decoration: none; font-size: 0.8rem; font-weight: 400;
+    text-transform: uppercase; letter-spacing: 0.08em; transition: color 0.25s; position: relative; }
+  .nav-links a::after {
+    content: ""; position: absolute; bottom: -4px; left: 0; width: 0; height: 1px;
+    background: #b84545; transition: width 0.3s;
+  }
+  .nav-links a:hover { color: #b0a0a0; }
+  .nav-links a:hover::after { width: 100%; }
+
+  /* === Hero with staggered text === */
+  .hero { margin-bottom: 80px; position: relative; z-index: 1; }
+  .hero .hero-name {
+    font-size: 1.5rem; font-weight: 600; color: #c8b8b0; letter-spacing: 0.14em;
+    margin-bottom: 12px; animation: fadeDown 0.6s ease both;
+  }
+  .hero h1 { font-size: 3.2rem; font-weight: 600; color: #e8d8d0; letter-spacing: -0.02em; overflow: hidden; }
+  .hero h1 .char { display: inline-block; animation: charReveal 0.7s ease both; }
+  .hero .tagline {
+    font-size: 0.92rem; color: #7b6b5b; margin-top: 12px; max-width: 480px; line-height: 1.7;
+    animation: fadeUp 0.8s 0.6s ease both;
+  }
+  .hero .accent { color: #b84545; }
+
+  @keyframes fadeDown { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes charReveal { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* === Hero Camera breathes === */
+  .camera-wrapper {
+    position: absolute; right: 60px; top: -60px; z-index: 0; pointer-events: none;
+    width: 520px; height: 520px;
+  }
+  .camera-glow {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    width: 420px; height: 420px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(140,40,30,0.1) 0%, transparent 70%);
+    animation: glowPulse 4s ease-in-out infinite;
+  }
+  @keyframes glowPulse { 0%,100% { transform: translate(-50%,-50%) scale(1); opacity: 0.6; } 50% { transform: translate(-50%,-50%) scale(1.15); opacity: 1; } }
+  .hero-camera {
+    width: 100%; height: 100%; opacity: 0.38;
+    animation: breathe 6s ease-in-out infinite;
+    filter: drop-shadow(0 0 80px rgba(140,40,30,0.25));
+  }
+  @keyframes breathe { 0%,100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.04) rotate(0.5deg); } }
+
+  /* === Clapperboard === */
+  .clapper-wrapper {
+    position: absolute; left: -80px; top: 50px; z-index: 0; pointer-events: all;
+    width: 300px; height: 260px;
+    animation: clapperFloat 8s ease-in-out infinite;
+  }
+  @keyframes clapperFloat { 0%,100% { transform: translateY(0) rotate(0deg); } 25% { transform: translateY(-6px) rotate(0.8deg); } 75% { transform: translateY(4px) rotate(-0.5deg); } }
+  .clapper-glow {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    width: 240px; height: 240px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(140,40,30,0.06) 0%, transparent 70%);
+    animation: glowPulse 5s ease-in-out infinite;
+    animation-delay: 2s;
+  }
+  .clapper-svg {
+    width: 100%; height: 100%; opacity: 0.26;
+    filter: drop-shadow(0 0 40px rgba(140,40,30,0.12));
+  }
+  /* Clap stick — opens on hover, closes on leave */
+  .clap-stick { transform-origin: 4px 4px; transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .clapper-wrapper:hover .clap-stick { transform: rotate(-38deg); }
+
+  /* === Editing Timeline Tracks === */
+  .timeline-wrapper {
+    position: absolute; left: 280px; top: 40px; z-index: 0; pointer-events: none;
+    width: 300px; height: 260px;
+    opacity: 0.22;
+  }
+  .timeline-track {
+    margin-bottom: 10px; border-radius: 4px;
+    border: 1px solid rgba(180,70,70,0.25);
+    background: rgba(16,8,8,0.4);
+    overflow: hidden;
+    position: relative;
+    height: 38px;
+  }
+  .timeline-track:nth-child(1) { height: 50px; }
+  .timeline-track:nth-child(2) { height: 42px; }
+  .timeline-track:nth-child(4) { height: 36px; }
+  .timeline-track:nth-child(6) { height: 30px; }
+  .timeline-wave {
+    position: absolute; top: 50%; left: 0;
+    width: 600px; height: 100%;
+    transform: translateY(-50%);
+  }
+  .timeline-wave path {
+    fill: none; stroke: #b84545; stroke-width: 1.2;
+    animation: waveScroll 3s linear infinite;
+  }
+  .timeline-track:nth-child(2) .timeline-wave path { animation-duration: 4s; animation-direction: reverse; }
+  .timeline-track:nth-child(3) .timeline-wave path { animation-duration: 3.5s; stroke-width: 0.9; opacity: 0.7; }
+  .timeline-track:nth-child(4) .timeline-wave path { animation-duration: 5s; stroke-width: 1.5; }
+  .timeline-track:nth-child(5) .timeline-wave path { animation-duration: 3.8s; animation-direction: reverse; opacity: 0.6; }
+  .timeline-track:nth-child(6) .timeline-wave path { animation-duration: 4.5s; }
+  @keyframes waveScroll {
+    from { transform: translateX(0); }
+    to { transform: translateX(-300px); }
+  }
+
+  /* === Floating Film Frames === */
+  .film-frames {
+    position: absolute; left: 600px; top: -20px; z-index: 0; pointer-events: none;
+    width: 360px; height: 280px;
+  }
+  .film-frame {
+    position: absolute; border: 1px solid rgba(180,70,70,0.18);
+    border-radius: 4px;
+    background: linear-gradient(160deg, rgba(30,18,20,0.5) 0%, rgba(20,12,14,0.3) 100%);
+    box-shadow: inset 0 0 40px rgba(140,40,30,0.04);
+  }
+  .film-frame::before, .film-frame::after {
+    content: ""; position: absolute; top: 4px; bottom: 4px; width: 4px;
+    background: repeating-linear-gradient(to bottom, transparent 0px, transparent 6px, rgba(180,60,50,0.12) 6px, rgba(180,60,50,0.12) 8px);
+  }
+  .film-frame::before { left: 3px; }
+  .film-frame::after { right: 3px; }
+  .film-frame:nth-child(1) {
+    width: 100px; height: 68px; top: 0; left: 20px;
+    animation: frameFloat1 7s ease-in-out infinite;
+  }
+  .film-frame:nth-child(2) {
+    width: 110px; height: 74px; top: 60px; left: 150px;
+    animation: frameFloat2 9s ease-in-out infinite;
+  }
+  .film-frame:nth-child(3) {
+    width: 90px; height: 60px; top: 50px; left: 260px;
+    animation: frameFloat3 8s ease-in-out infinite;
+    animation-delay: 1s;
+  }
+  .film-frame:nth-child(4) {
+    width: 120px; height: 80px; top: 130px; left: 100px;
+    animation: frameFloat1 10s ease-in-out infinite;
+    animation-delay: 2s;
+  }
+  @keyframes frameFloat1 {
+    0%,100% { transform: translateY(0) rotate(0deg); opacity: 0.7; }
+    33% { transform: translateY(-8px) rotate(1.5deg); opacity: 0.9; }
+    66% { transform: translateY(6px) rotate(-1deg); opacity: 0.6; }
+  }
+  @keyframes frameFloat2 {
+    0%,100% { transform: translateY(0) rotate(0deg); opacity: 0.6; }
+    35% { transform: translateY(-6px) rotate(-1.2deg); opacity: 0.85; }
+    70% { transform: translateY(-10px) rotate(0.8deg); opacity: 0.5; }
+  }
+  @keyframes frameFloat3 {
+    0%,100% { transform: translateY(0) rotate(0deg); opacity: 0.8; }
+    40% { transform: translateY(8px) rotate(1.8deg); opacity: 0.55; }
+    80% { transform: translateY(-4px) rotate(-0.6deg); opacity: 0.9; }
+  }
+
+  /* === Anamorphic lens streak === */
+  .anamorphic-streak {
+    position: absolute; right: 120px; top: 80px; z-index: 0; pointer-events: none;
+    width: 600px; height: 2px;
+    background: linear-gradient(to left,
+      rgba(180,80,60,0.18) 0%,
+      rgba(140,100,160,0.10) 35%,
+      rgba(180,80,60,0.04) 65%,
+      transparent 100%
+    );
+    filter: blur(1px);
+    animation: streakPulse 5s ease-in-out infinite;
+  }
+  .anamorphic-streak:nth-child(1) { top: 65px; }
+  .anamorphic-streak:nth-child(2) {
+    top: 72px; height: 1px; opacity: 0.6;
+    background: linear-gradient(to left,
+      rgba(120,140,200,0.12) 0%,
+      rgba(180,80,60,0.06) 25%,
+      transparent 100%
+    );
+    animation-delay: 1.5s;
+  }
+  @keyframes streakPulse {
+    0%,100% { opacity: 0.5; transform: scaleX(0.95); }
+    50% { opacity: 1; transform: scaleX(1); }
+  }
+
+  /* === Record Button === */
+  .record-btn {
+    margin-top: 16px; z-index: 2; pointer-events: all;
+    display: inline-flex; align-items: center; gap: 10px; cursor: pointer;
+    padding: 10px 22px; border-radius: 28px;
+    border: 1px solid rgba(180,80,60,0.3);
+    background: rgba(12,4,4,0.7); backdrop-filter: blur(10px);
+    transition: all 0.35s ease;
+    user-select: none; -webkit-user-select: none;
+  }
+  .record-btn:hover {
+    border-color: rgba(200,80,60,0.6);
+    background: rgba(20,6,6,0.85);
+    box-shadow: 0 0 40px rgba(180,40,30,0.25), 0 0 80px rgba(140,30,20,0.12);
+  }
+  .record-btn:active { transform: scale(0.96); }
+  .record-dot {
+    width: 14px; height: 14px; border-radius: 50%;
+    background: #c0392b;
+    animation: recBlink 1.2s ease-in-out infinite;
+    box-shadow: 0 0 12px rgba(200,40,30,0.6);
+  }
+  @keyframes recBlink { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+  .record-label {
+    font-size: 0.72rem; font-weight: 400; letter-spacing: 0.06em;
+    color: #c0a0a0; text-transform: uppercase;
+  }
+  /* Recording state */
+  .record-btn.recording .record-dot { animation: recFast 0.6s ease-in-out infinite; background: #e74c3c; }
+  @keyframes recFast { 0%,100% { opacity: 1; box-shadow: 0 0 18px rgba(240,40,30,0.8); } 50% { opacity: 0.2; box-shadow: 0 0 4px rgba(200,40,30,0.3); } }
+  .record-btn.recording .record-label { color: #e8c8c0; }
+
+  /* === Section label === */
+  .section-label {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 24px; position: relative; z-index: 1;
+    font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.14em; color: #5b4b4b; font-weight: 500;
+    animation: fadeUp 0.6s 0.3s ease both;
+  }
+  .section-label::before {
+    content: ""; width: 8px; height: 8px; border-radius: 50%;
+    background: #b84545; opacity: 0.5; animation: dotPulse 2s ease-in-out infinite;
+  }
+  @keyframes dotPulse { 0%,100% { opacity: 0.3; } 50% { opacity: 0.7; } }
+  .section-label::after {
+    content: ""; flex: 1; height: 1px; background: #2a1e1e; margin-left: 8px;
+  }
+
+  /* === Bento Grid - cards animate in on scroll === */
+  .bento { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 80px; position: relative; z-index: 1; }
+  .card {
+    background: #1c1616; border: 1px solid rgba(255,255,255,0.07); border-radius: 14px;
+    overflow: hidden; cursor: pointer; position: relative;
+    transition: transform 0.5s cubic-bezier(0.25,0.1,0,1), border-color 0.4s ease, box-shadow 0.5s ease;
+    /* Animate in */
+    opacity: 0; transform: translateY(40px);
+    animation: cardReveal 0.8s ease forwards;
+  }
+  .card:nth-child(1) { animation-delay: 0.1s; }
+  .card:nth-child(2) { animation-delay: 0.18s; }
+  .card:nth-child(3) { animation-delay: 0.26s; }
+  .card:nth-child(4) { animation-delay: 0.34s; }
+  .card:nth-child(5) { animation-delay: 0.42s; }
+  .card:nth-child(6) { animation-delay: 0.5s; }
+  .card:nth-child(7) { animation-delay: 0.58s; }
+  .card:nth-child(8) { animation-delay: 0.66s; }
+  .card:nth-child(9) { animation-delay: 0.74s; }
+  @keyframes cardReveal { to { opacity: 1; transform: translateY(0); } }
+
+  .card:hover {
+    transform: translateY(-6px) scale(1.02);
+    border-color: rgba(200,150,150,0.18);
+    box-shadow: 0 30px 80px rgba(100,30,30,0.15), 0 0 0 1px rgba(140,60,60,0.08);
+    z-index: 10;
+  }
+
+  .card:nth-child(1) { grid-column: 1 / 3; grid-row: 1 / 3; }
+  .card:nth-child(2) { grid-column: 3 / 5; }
+  .card:nth-child(3) { grid-column: 3 / 4; }
+  .card:nth-child(4) { grid-column: 4 / 5; }
+  .card:nth-child(5) { grid-column: 1 / 2; }
+  .card:nth-child(6) { grid-column: 2 / 4; }
+  .card:nth-child(7) { grid-column: 4 / 5; }
+  .card:nth-child(8) { grid-column: 1 / 3; }
+  .card:nth-child(9) { grid-column: 3 / 5; }
+
+  .card-poster {
+    width: 100%; display: block; position: relative; overflow: hidden;
+    background-color: transparent;
+    background-size: cover; background-position: center;
+    background-repeat: no-repeat;
+    min-height: 180px;
+  }
+  .card:nth-child(1) .card-poster { min-height: 400px; }
+  .card-poster::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      linear-gradient(to bottom, rgba(255,255,255,0.02) 0%, transparent 6%),
+      linear-gradient(to bottom, transparent 85%, rgba(8,6,6,0.2) 100%);
+  }
+
+  /* Moving light leak */
+  .card-poster .leak {
+    position: absolute; top: 20%; left: -10%; width: 50%; height: 2px; z-index: 0;
+    background: linear-gradient(to right, transparent, rgba(200,140,100,0.1), transparent);
+    pointer-events: none; transform: rotate(-4deg);
+    animation: leakSweep 8s ease-in-out infinite;
+  }
+  .card-poster .leak:nth-child(2) {
+    top: 60%; left: 50%; width: 40%; transform: rotate(-8deg);
+    animation-delay: 4s; animation-duration: 10s;
+  }
+  @keyframes leakSweep {
+    0%,100% { left: -10%; opacity: 0; }
+    20% { left: 10%; opacity: 1; }
+    40% { left: 60%; opacity: 1; }
+    80% { left: 100%; opacity: 0; }
+  }
+
+  .card-poster::after {
+    content: "▶"; position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    font-size: 2rem; color: rgba(255,255,255,0.09); z-index: 1;
+    transition: all 0.5s cubic-bezier(0.25,0.1,0,1);
+  }
+  .card:nth-child(1) .card-poster::after { font-size: 3.8rem; }
+  .card:hover .card-poster::after {
+    color: rgba(255,255,255,0.22);
+    text-shadow: 0 0 80px rgba(140,60,60,0.5), 0 0 160px rgba(140,50,40,0.3);
+    transform: translate(-50%,-50%) scale(1.2);
+  }
+
+  .card:nth-child(1) .card-poster {
+    box-shadow: inset 0 -60px 120px rgba(120,30,30,0.12);
+  }
+
+  .card-body {
+    position: absolute; bottom: 0; left: 0; right: 0; z-index: 2;
+    padding: 28px 28px 22px;
+    background: linear-gradient(transparent 0%, rgba(8,6,6,0.08) 60%, rgba(8,6,6,0.2) 100%);
+    transition: padding 0.4s ease;
+  }
+  .card:hover .card-body { padding-bottom: 30px; }
+  .card-body h3 { font-size: 1rem; font-weight: 500; color: #e8d8d0;
+    text-shadow: 0 1px 8px rgba(0,0,0,0.7), 0 0 2px rgba(0,0,0,0.5);
+    transition: color 0.3s, transform 0.3s; }
+  .card:hover .card-body h3 { color: #f0e8e0; transform: translateY(-2px); }
+  .card-body .meta { font-size: 0.75rem; color: #c0b0b0;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.6); margin-top: 3px; }
+
+  /* === About === */
+  .about { display: flex; gap: 120px; padding: 80px 0 60px;
+    border-top: 1px solid #1e1818; position: relative; z-index: 1;
+    animation: fadeUp 0.6s 0.5s ease both; }
+  .about h2 { font-size: 1.4rem; font-weight: 600; color: #d0c0c0; margin-bottom: 16px; }
+  .about p { font-size: 0.88rem; color: #7b6b6b; max-width: 420px; line-height: 1.9; }
+  .about .contacts { display: flex; flex-direction: column; gap: 6px; padding-top: 20px; }
+  .about .contacts a { color: #6b5b5b; text-decoration: none; font-size: 0.82rem;
+    transition: color 0.25s, transform 0.25s; display: inline-block; }
+  .about .contacts a:hover { color: #b0a0a0; transform: translateX(4px); }
+
+  .col-right { display: flex; flex-direction: column; gap: 32px; }
+
+  .footer { padding: 24px 0 48px; border-top: 1px solid #1e1818;
+    display: flex; justify-content: space-between; font-size: 0.72rem; color: #5b4b4b; position: relative; z-index: 1; }
+
+  .mobile-note { margin-top: 60px; padding: 20px; border: 1px solid #1a1416; border-radius: 10px;
+    text-align: center; font-size: 0.78rem; color: #7b6b5b; position: relative; z-index: 1; }
+
+  .label-xs { font-size:0.7rem; font-weight:500; color:#7b6b5b; text-transform:uppercase; letter-spacing:0.12em; }
+
+  /* === Detail Modal === */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 999; pointer-events: none;
+    background: rgba(2,1,1,0); backdrop-filter: blur(0px);
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.4s ease, backdrop-filter 0.4s ease;
+  }
+  .modal-overlay.open {
+    pointer-events: all;
+    background: rgba(2,1,1,0.88); backdrop-filter: blur(16px);
+  }
+  .modal {
+    background: #120e0e; border: 1px solid rgba(180,70,70,0.2); border-radius: 16px;
+    width: 90vw; max-width: 960px; max-height: 85vh; overflow: hidden;
+    transform: scale(0.92) translateY(24px); opacity: 0;
+    transition: transform 0.45s cubic-bezier(0.25,0.1,0,1), opacity 0.35s ease;
+    display: flex; flex-direction: column;
+  }
+  .modal-overlay.open .modal {
+    transform: scale(1) translateY(0); opacity: 1; pointer-events: all;
+  }
+  .modal-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 20px 28px 14px; flex-shrink: 0;
+  }
+  .modal-header h2 { font-size: 1.1rem; font-weight: 500; color: #d0c0c0; }
+  .modal-close {
+    width: 36px; height: 36px; border-radius: 50%; cursor: pointer;
+    border: 1px solid rgba(180,70,70,0.25); background: rgba(12,4,4,0.6);
+    color: #b0a0a0; font-size: 1.2rem; line-height: 34px; text-align: center;
+    transition: all 0.3s ease; user-select: none;
+  }
+  .modal-close:hover { border-color: rgba(200,80,60,0.5); color: #e0d0d0; background: rgba(20,6,6,0.8); }
+  .modal-body { flex: 1; overflow-y: auto; padding: 0 28px 28px; }
+  .modal-body video { width: 100%; border-radius: 8px; outline: none; }
+  .modal-body .doc-viewer {
+    background: #0c0a0a; border: 1px solid rgba(255,255,255,0.05); border-radius: 10px;
+    padding: 32px; max-height: 60vh; overflow-y: auto;
+    font-size: 0.88rem; line-height: 2; color: #b0a0a0; white-space: pre-wrap;
+  }
+  .modal-body .doc-viewer::-webkit-scrollbar { width: 4px; }
+  .modal-body .doc-viewer::-webkit-scrollbar-thumb { background: rgba(180,70,70,0.2); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+  <!-- Mouse-follow spotlight -->
+  <div class="mouse-spotlight" id="mouse-spotlight"></div>
+
+  <!-- Custom Cursor -->
+  <div class="cursor" id="cursor"></div>
+  <div class="cursor-dot" id="cursor-dot"></div>
+
+  <!-- Animated waveforms -->
+  <svg class="waveform top-wf" viewBox="0 0 1440 100" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <g fill="none" stroke="#b84545" stroke-width="1.5" opacity="0.7">
+      <line class="wave-bar" x1="0"   y1="50" x2="0"   y2="15"/><line class="wave-bar" x1="16"  y1="50" x2="16"  y2="30"/>
+      <line class="wave-bar" x1="32"  y1="50" x2="32"  y2="8"/> <line class="wave-bar" x1="48"  y1="50" x2="48"  y2="25"/>
+      <line class="wave-bar" x1="64"  y1="50" x2="64"  y2="12"/><line class="wave-bar" x1="80"  y1="50" x2="80"  y2="35"/>
+      <line class="wave-bar" x1="96"  y1="50" x2="96"  y2="5"/> <line class="wave-bar" x1="112" y1="50" x2="112" y2="20"/>
+      <line class="wave-bar" x1="128" y1="50" x2="128" y2="10"/><line class="wave-bar" x1="144" y1="50" x2="144" y2="30"/>
+      <line class="wave-bar" x1="160" y1="50" x2="160" y2="3"/><line class="wave-bar" x1="176" y1="50" x2="176" y2="22"/>
+      <line class="wave-bar" x1="192" y1="50" x2="192" y2="14"/><line class="wave-bar" x1="208" y1="50" x2="208" y2="28"/>
+      <line class="wave-bar" x1="224" y1="50" x2="224" y2="6"/><line class="wave-bar" x1="240" y1="50" x2="240" y2="18"/>
+    </g>
+    <line x1="400" y1="0" x2="400" y2="100" stroke="#b84545" stroke-width="2" opacity="0.3">
+      <animate attributeName="x1" values="400;600;400" dur="4s" repeatCount="indefinite"/>
+      <animate attributeName="x2" values="400;600;400" dur="4s" repeatCount="indefinite"/>
+    </line>
+  </svg>
+
+  <svg class="waveform bottom-wf" viewBox="0 0 1440 100" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <g fill="none" stroke="#b84545" stroke-width="1" opacity="0.5">
+      <line class="wave-bar" x1="0"  y1="50" x2="0"  y2="20"/><line class="wave-bar" x1="20" y1="50" x2="20" y2="32"/>
+      <line class="wave-bar" x1="40" y1="50" x2="40" y2="6"/><line class="wave-bar" x1="60" y1="50" x2="60" y2="24"/>
+      <line class="wave-bar" x1="80" y1="50" x2="80" y2="10"/><line class="wave-bar" x1="100" y1="50" x2="100" y2="36"/>
+      <line class="wave-bar" x1="120" y1="50" x2="120" y2="4"/><line class="wave-bar" x1="140" y1="50" x2="140" y2="18"/>
+      <line class="wave-bar" x1="160" y1="50" x2="160" y2="12"/><line class="wave-bar" x1="180" y1="50" x2="180" y2="28"/>
+    </g>
+    <line x1="0" y1="20" x2="1440" y2="20" stroke="#b84545" stroke-width="0.5" opacity="0.12"/>
+    <line x1="0" y1="80" x2="1440" y2="80" stroke="#b84545" stroke-width="0.5" opacity="0.12"/>
+  </svg>
+
+  <!-- Clapperboard -->
+  <div class="clapper-wrapper">
+    <div class="clapper-glow"></div>
+    <svg class="clapper-svg" viewBox="0 0 300 260" xmlns="http://www.w3.org/2000/svg">
+      <!-- Body -->
+      <rect x="20" y="80" width="260" height="170" rx="6" fill="none" stroke="#b84545" stroke-width="1.8"/>
+      <rect x="28" y="88" width="244" height="154" rx="3" fill="none" stroke="#6b3b3b" stroke-width="0.8"/>
+      <!-- Body inner lines -->
+      <line x1="28" y1="128" x2="272" y2="128" stroke="#6b3b3b" stroke-width="0.6" opacity="0.5"/>
+      <line x1="28" y1="168" x2="272" y2="168" stroke="#6b3b3b" stroke-width="0.6" opacity="0.5"/>
+      <line x1="28" y1="208" x2="272" y2="208" stroke="#6b3b3b" stroke-width="0.6" opacity="0.5"/>
+      <!-- Scene text placeholders -->
+      <rect x="38" y="96" width="100" height="24" rx="2" fill="none" stroke="#5b3b3b" stroke-width="0.5" opacity="0.6"/>
+      <rect x="38" y="136" width="140" height="24" rx="2" fill="none" stroke="#5b3b3b" stroke-width="0.5" opacity="0.6"/>
+      <rect x="38" y="176" width="80" height="24" rx="2" fill="none" stroke="#5b3b3b" stroke-width="0.5" opacity="0.6"/>
+      <rect x="38" y="216" width="120" height="24" rx="2" fill="none" stroke="#5b3b3b" stroke-width="0.5" opacity="0.6"/>
+      <!-- Top striped bar -->
+      <rect x="20" y="40" width="260" height="46" rx="4" fill="none" stroke="#b84545" stroke-width="1.8"/>
+      <line x1="30" y1="48" x2="30" y2="78" stroke="#b84545" stroke-width="1.2"/>
+      <line x1="50" y1="48" x2="50" y2="78" stroke="#6b3b3b" stroke-width="0.8"/>
+      <line x1="70" y1="48" x2="70" y2="78" stroke="#6b3b3b" stroke-width="0.8"/>
+      <line x1="90" y1="48" x2="90" y2="78" stroke="#b84545" stroke-width="1.2"/>
+      <line x1="110" y1="48" x2="110" y2="78" stroke="#6b3b3b" stroke-width="0.8"/>
+      <line x1="130" y1="48" x2="130" y2="78" stroke="#6b3b3b" stroke-width="0.8"/>
+      <line x1="150" y1="48" x2="150" y2="78" stroke="#b84545" stroke-width="1.2"/>
+      <line x1="170" y1="48" x2="170" y2="78" stroke="#6b3b3b" stroke-width="0.8"/>
+      <line x1="190" y1="48" x2="190" y2="78" stroke="#6b3b3b" stroke-width="0.8"/>
+      <line x1="210" y1="48" x2="210" y2="78" stroke="#b84545" stroke-width="1.2"/>
+      <line x1="230" y1="48" x2="230" y2="78" stroke="#6b3b3b" stroke-width="0.8"/>
+      <line x1="250" y1="48" x2="250" y2="78" stroke="#6b3b3b" stroke-width="0.8"/>
+      <line x1="270" y1="48" x2="270" y2="78" stroke="#b84545" stroke-width="1.2"/>
+      <!-- Clap stick (top hinged bar) -->
+      <g class="clap-stick">
+        <rect x="16" y="20" width="268" height="36" rx="3" fill="none" stroke="#b84545" stroke-width="1.8"/>
+        <line x1="26" y1="28" x2="26" y2="48" stroke="#b84545" stroke-width="1.2"/>
+        <line x1="46" y1="28" x2="46" y2="48" stroke="#6b3b3b" stroke-width="0.8"/>
+        <line x1="66" y1="28" x2="66" y2="48" stroke="#6b3b3b" stroke-width="0.8"/>
+        <line x1="86" y1="28" x2="86" y2="48" stroke="#b84545" stroke-width="1.2"/>
+        <line x1="106" y1="28" x2="106" y2="48" stroke="#6b3b3b" stroke-width="0.8"/>
+        <line x1="126" y1="28" x2="126" y2="48" stroke="#6b3b3b" stroke-width="0.8"/>
+        <line x1="146" y1="28" x2="146" y2="48" stroke="#b84545" stroke-width="1.2"/>
+        <line x1="166" y1="28" x2="166" y2="48" stroke="#6b3b3b" stroke-width="0.8"/>
+        <line x1="186" y1="28" x2="186" y2="48" stroke="#6b3b3b" stroke-width="0.8"/>
+        <line x1="206" y1="28" x2="206" y2="48" stroke="#b84545" stroke-width="1.2"/>
+        <line x1="226" y1="28" x2="226" y2="48" stroke="#6b3b3b" stroke-width="0.8"/>
+        <line x1="246" y1="28" x2="246" y2="48" stroke="#6b3b3b" stroke-width="0.8"/>
+        <line x1="266" y1="28" x2="266" y2="48" stroke="#b84545" stroke-width="1.2"/>
+        <!-- Hinge screw -->
+        <circle cx="20" cy="32" r="4" fill="none" stroke="#b84545" stroke-width="1"/>
+        <circle cx="20" cy="32" r="1.5" fill="#b84545" opacity="0.5"/>
+        <circle cx="280" cy="32" r="4" fill="none" stroke="#b84545" stroke-width="1"/>
+        <circle cx="280" cy="32" r="1.5" fill="#b84545" opacity="0.5"/>
+      </g>
+    </svg>
+  </div>
+
+  <!-- Editing Timeline Tracks -->
+  <div class="timeline-wrapper">
+    <div class="timeline-track">
+      <svg class="timeline-wave" viewBox="0 0 600 50" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M0,25 Q8,10 16,25 T32,25 T48,25 T64,25 T80,25 T96,25 T112,25 T128,25 T144,25 T160,25 T176,25 T192,25 T208,25 T224,25 T240,25 T256,25 T272,25 T288,25 T304,25 T320,25 T336,25 T352,25 T368,25 T384,25 T400,25 T416,25 T432,25 T448,25 T464,25 T480,25 T496,25 T512,25 T528,25 T544,25 T560,25 T576,25 T592,25 T608,25"/>
+        <path d="M0,25 Q8,15 16,25 T32,25 T48,25 T64,25 T80,25 T96,25 T112,25 T128,25 T144,25 T160,25 T176,25 T192,25 T208,25 T224,25 T240,25 T256,25 T272,25 T288,25 T304,25 T320,25 T336,25 T352,25 T368,25 T384,25 T400,25 T416,25 T432,25 T448,25 T464,25 T480,25 T496,25 T512,25 T528,25 T544,25 T560,25 T576,25 T592,25 T608,25" opacity="0.3" transform="translate(0,3)"/>
+      </svg>
+    </div>
+    <div class="timeline-track">
+      <svg class="timeline-wave" viewBox="0 0 600 40" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M0,20 L4,14 L8,26 L12,10 L16,22 L20,8 L24,20 L28,16 L32,24 L36,12 L40,20 L44,18 L48,26 L52,14 L56,20 L60,10 L64,22 L68,16 L72,24 L76,18 L80,26 L84,12 L88,20 L92,8 L96,22 L100,14 L104,26 L108,16 L112,20 L116,10 L120,22 L124,18 L128,24 L132,14 L136,20 L140,8 L144,22 L148,16 L152,26 L156,12 L160,20 L164,18 L168,24 L172,14 L176,20 L180,10 L184,22 L188,16 L192,20 L196,12 L200,24 L204,18 L208,26 L212,14 L216,20 L220,8 L224,22 L228,16 L232,24 L236,10 L240,20 L244,14 L248,22 L252,18 L256,26 L260,12 L264,20 L268,16 L272,24"/>
+      </svg>
+    </div>
+    <div class="timeline-track">
+      <svg class="timeline-wave" viewBox="0 0 600 40" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M0,20 Q6,6 12,20 T24,20 T36,20 T48,20 T60,20 T72,20 T84,20 T96,20 T108,20 T120,20 T132,20 T144,20 T156,20 T168,20 T180,20 T192,20 T204,20 T216,20 T228,20 T240,20 T252,20 T264,20 T276,20 T288,20"/>
+      </svg>
+    </div>
+    <div class="timeline-track">
+      <svg class="timeline-wave" viewBox="0 0 600 35" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M0,18 L4,8 L8,22 L12,16 L16,26 L20,14 L24,22 L28,18 L32,10 L36,24 L40,16 L44,20 L48,8 L52,22 L56,18 L60,12 L64,26 L68,14 L72,22 L76,16 L80,10 L84,24 L88,18 L92,20 L96,12 L100,22 L104,16 L108,8 L112,24 L116,18 L120,14 L124,22 L128,20 L132,10 L136,26 L140,16 L144,22 L148,12 L152,20 L156,18 L160,8 L164,24 L168,14 L172,22 L176,16 L180,10 L184,22 L188,18 L192,26 L196,14 L200,20 L204,16 L208,8 L212,24 L216,18 L220,12 L224,22 L228,20 L232,10 L236,22 L240,16 L244,12 L248,24 L252,18 L256,22 L260,14 L264,20 L268,16 L272,10"/>
+      </svg>
+    </div>
+    <div class="timeline-track">
+      <svg class="timeline-wave" viewBox="0 0 600 35" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M0,18 Q8,4 16,18 T32,18 T48,18 T64,18 T80,18 T96,18 T112,18 T128,18 T144,18 T160,18 T176,18 T192,18 T208,18 T224,18 T240,18 T256,18 T272,18 T288,18 T304,18"/>
+      </svg>
+    </div>
+    <div class="timeline-track">
+      <svg class="timeline-wave" viewBox="0 0 600 30" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M0,15 L3,8 L6,20 L9,12 L12,22 L15,10 L18,20 L21,14 L24,18 L27,8 L30,22 L33,12 L36,20 L39,10 L42,18 L45,14 L48,20 L51,8 L54,22 L57,12 L60,18 L63,10 L66,20 L69,14 L72,22 L75,12 L78,18 L81,8 L84,20 L87,14 L90,22 L93,12 L96,18 L99,10 L102,20"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Floating Film Frames -->
+  <div class="film-frames">
+    <div class="film-frame"></div>
+    <div class="film-frame"></div>
+    <div class="film-frame"></div>
+    <div class="film-frame"></div>
+  </div>
+
+  <!-- Anamorphic Streaks -->
+  <div class="anamorphic-streak"></div>
+  <div class="anamorphic-streak"></div>
+
+  <!-- Hero Camera -->
+  <div class="camera-wrapper">
+    <div class="camera-glow"></div>
+    <svg class="hero-camera" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
+    <rect x="80" y="120" width="240" height="160" rx="16" fill="none" stroke="#b84545" stroke-width="1.5"/>
+    <rect x="100" y="140" width="200" height="120" rx="8" fill="none" stroke="#6b3b3b" stroke-width="1"/>
+    <circle cx="200" cy="200" r="42" fill="none" stroke="#b84545" stroke-width="1.5"/>
+    <circle cx="200" cy="200" r="30" fill="none" stroke="#6b3b3b" stroke-width="1"/>
+    <circle cx="200" cy="200" r="14" fill="none" stroke="#4b2b2b" stroke-width="1"/>
+    <circle cx="200" cy="200" r="4" fill="none" stroke="#b84545" stroke-width="1.5">
+      <animate attributeName="r" values="3;6;3" dur="3s" repeatCount="indefinite"/>
+    </circle>
+    <rect x="260" y="108" width="40" height="30" rx="6" fill="none" stroke="#b84545" stroke-width="1.2"/>
+    <rect x="264" y="112" width="32" height="22" rx="4" fill="none" stroke="#6b3b3b" stroke-width="0.8"/>
+    <path d="M 160 120 Q 200 100 240 120" fill="none" stroke="#b84545" stroke-width="1.2"/>
+    <rect x="140" y="280" width="120" height="8" rx="3" fill="none" stroke="#8b3b3b" stroke-width="0.8"/>
+    <rect x="60" y="60" width="280" height="280" rx="0" fill="none" stroke="#b84545" stroke-width="0.6" stroke-dasharray="8 6" opacity="0.5"/>
+    <line x1="60" y1="200" x2="340" y2="200" stroke="#b84545" stroke-width="0.4" opacity="0.3"/>
+    <line x1="200" y1="60" x2="200" y2="340" stroke="#b84545" stroke-width="0.4" opacity="0.3"/>
+  </svg>
+  </div>
+
+  <!-- Film edges -->
+  <div class="film-edge left" id="film-left"></div>
+  <div class="film-edge right" id="film-right"></div>
+
+<div class="container">
+  <nav class="nav">
+    <ul class="nav-links">
+      <li><a href="#">作品</a></li>
+      <li><a href="#">關於</a></li>
+      <li><a href="#">聯繫</a></li>
+    </ul>
+  </nav>
+
+  <section class="hero" style="position:relative">
+    <div class="hero-name">李翔</div>
+    <h1 id="hero-title">在黑夜中<span class="accent">捕捉光</span></h1>
+    <p class="tagline">導演 / 編劇 / Prompt工程師 / 調色師 / 講故事的人</p>
+    <!-- Record Button -->
+    <div class="record-btn" id="record-btn" onclick="toggleRecord()">
+      <div class="record-dot"></div>
+      <span class="record-label">录制中</span>
+    </div>
+  </section>
+
+  <div class="section-label">精選作品</div>
+
+  <section class="bento">
+    <div class="card">
+      <div class="card-poster" style="background-image:url('posters/poster-01.png')"><div class="leak"></div><div class="leak"></div></div>
+      <div class="card-body"><h3>一檐藏匠心，一脈照古今</h3><span class="meta">民俗保護微電影 · AI輔助製作</span></div>
+    </div>
+    <div class="card">
+      <div class="card-poster" style="background-image:url('posters/poster-02.jpg')"><div class="leak"></div></div>
+      <div class="card-body"><h3>光的直線傳播</h3><span class="meta">AI輔助教學項目</span></div>
+    </div>
+    <div class="card">
+      <div class="card-poster" style="background-image:url('posters/poster-03.png')"><div class="leak"></div></div>
+      <div class="card-body"><h3>據鞍顧盼</h3><span class="meta">AI數字人成語科普短片</span></div>
+    </div>
+    <div class="card">
+      <div class="card-poster" style="background-image:url('posters/poster-04.jpg')"><div class="leak"></div></div>
+      <div class="card-body"><h3>坂本龍一：終曲</h3><span class="meta">全流程AI生成MV</span></div>
+    </div>
+    <div class="card">
+      <div class="card-poster" style="background-image:url('posters/poster-05.png')"></div>
+      <div class="card-body"><h3>禮物</h3><span class="meta">一鏡到底短片</span></div>
+    </div>
+    <div class="card">
+      <div class="card-poster" style="background-image:url('posters/poster-06.png')"><div class="leak"></div></div>
+      <div class="card-body"><h3>是我</h3><span class="meta">24h命題極限創作短片</span></div>
+    </div>
+    <div class="card">
+      <div class="card-poster" style="background-image:url('posters/poster-07.jpg')"></div>
+      <div class="card-body"><h3>胡雪岩</h3><span class="meta">紀錄片 · 短視頻平台宣傳</span></div>
+    </div>
+    <div class="card">
+      <div class="card-poster" style="background-image:url('posters/poster-08.jpg')"><div class="leak"></div></div>
+      <div class="card-body"><h3>未結案</h3><span class="meta">電影腳本故事參考</span></div>
+    </div>
+    <div class="card">
+      <div class="card-poster" style="background-image:url('posters/poster-09.jpg')"></div>
+      <div class="card-body"><h3>子彈芭蕾</h3><span class="meta">電影剪輯作品</span></div>
+    </div>
+  </section>
+
+  <section class="about">
+    <div>
+      <h2>關於</h2>
+      <p>閱讀，觀影，創作，對世界保持好奇和追問到底的毅力。</p>
+      <div class="contacts">
+        <a href="mailto:2456653141@qq.com">2456653141@qq.com</a>
+        <a href="tel:18368917138">18368917138</a>
+      </div>
+    </div>
+    <div class="col-right">
+      <div>
+        <span class="label-xs">精選榮譽</span>
+        <p style="margin-top:8px;color:#9a8a8a;font-size:0.88rem">中國大學生計算機設計大賽 · 省級二等獎<br>湖南省第十一屆大學生公益廣告大賽 · 二等獎<br>多項校級專業作業、短片競賽第一名</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="footer">
+    <span>© 2025 李翔</span>
+    <span>對世界保持好奇和追問到底的毅力</span>
+  </div>
+
+  <div class="mobile-note">移動端：網格→2列 / 彈窗→全屏 / 動效簡化 / 自定義光標→隱藏</div>
+</div>
+
+<!-- === Detail Modal === -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modal-title"></h2>
+      <div class="modal-close" onclick="closeModal()">✕</div>
+    </div>
+    <div class="modal-body" id="modal-body">
+      <video id="modal-video" controls style="display:none"></video>
+      <div class="doc-viewer" id="modal-doc" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// === Custom cursor ===
+const cursor = document.getElementById('cursor');
+const cursorDot = document.getElementById('cursor-dot');
+let mouseX = 0, mouseY = 0;
+
+document.addEventListener('mousemove', e => {
+  mouseX = e.clientX; mouseY = e.clientY;
+  cursorDot.style.left = mouseX + 'px';
+  cursorDot.style.top = mouseY + 'px';
+  requestAnimationFrame(() => {
+    cursor.style.left = mouseX + 'px';
+    cursor.style.top = mouseY + 'px';
+  });
+});
+
+// Cursor hover effect on cards
+document.querySelectorAll('.card, .nav-links a, .contacts a').forEach(el => {
+  el.addEventListener('mouseenter', () => cursor.classList.add('hover'));
+  el.addEventListener('mouseleave', () => cursor.classList.remove('hover'));
+});
+
+// === Mouse-follow spotlight ===
+const spotlight = document.getElementById('mouse-spotlight');
+document.addEventListener('mousemove', e => {
+  spotlight.style.left = e.clientX + 'px';
+  spotlight.style.top = e.clientY + 'px';
+});
+
+// === Staggered hero title character animation ===
+const titleEl = document.getElementById('hero-title');
+if (titleEl) {
+  const html = titleEl.innerHTML;
+  const chars = html.replace(/<span[^>]*>.*?<\/span>|./g, (match, offset) => {
+    if (match.startsWith('<span')) return match;
+    return `<span class="char" style="animation-delay:${0.05 + offset * 0.04}s">${match}</span>`;
+  });
+  titleEl.innerHTML = chars;
+}
+
+// === Film perforations ===
+(function() {
+  const holes = 60;
+  ['film-left','film-right'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    let html = '';
+    for (let i = 0; i < holes; i++) html += '<div class="hole"></div>';
+    el.innerHTML = html;
+  });
+})();
+
+// === Record Button Toggle ===
+let isRecording = true;
+const recordBtn = document.getElementById('record-btn');
+function toggleRecord() {
+  isRecording = !isRecording;
+  if (isRecording) {
+    recordBtn.classList.add('recording');
+    recordBtn.querySelector('.record-label').textContent = '录制中';
+  } else {
+    recordBtn.classList.remove('recording');
+    recordBtn.querySelector('.record-label').textContent = '待机';
+  }
+}
+
+// === Scroll-based parallax on camera ===
+window.addEventListener('scroll', () => {
+  const camera = document.querySelector('.hero-camera');
+  if (camera) {
+    const scrollY = window.scrollY;
+    camera.style.transform = `translateY(${scrollY * 0.05}px) scale(1)`;
+  }
+});
+
+// === Detail Modal ===
+const cardData = [
+  { title: '一檐藏匠心，一脈照古今', type: 'video', src: '/media/%E3%80%8A%E4%B8%80%E6%AA%90%E8%97%8F%E5%8C%A0%E5%BF%83%EF%BC%8C%E4%B8%80%E8%84%89%E7%85%A7%E5%8F%A4%E4%BB%8A%E3%80%8Bai%E8%BE%85%E5%8A%A9%E5%88%B6%E4%BD%9C.mp4' },
+  { title: '光的直線傳播', type: 'video', src: '/media/%E3%80%8A%E5%85%89%E7%9A%84%E7%9B%B4%E7%BA%BF%E4%BC%A0%E6%92%AD%E3%80%8B%E5%85%A8ai%E5%88%B6%E4%BD%9C.mp4' },
+  { title: '據鞍顧盼', type: 'video', src: '/media/%E3%80%8A%E6%8D%AE%E9%9E%8D%E9%A1%BE%E7%9B%BC%E3%80%8Bai%E6%95%B0%E5%AD%97%E4%BA%BA.mp4' },
+  { title: '坂本龍一：終曲', type: 'video', src: '/media/%E3%80%8A%E6%9B%B2%E7%BB%88%E4%BA%BA%E6%95%A3%E3%80%8B%E5%85%A8%E6%B5%81%E7%A8%8Bai%E7%94%9F%E6%88%90MTV.mp4' },
+  { title: '禮物', type: 'video', src: '/media/%E3%80%8A%E7%A4%BC%E7%89%A9%E3%80%8B%E4%B8%80%E9%95%9C%E5%88%B0%E5%BA%95%E7%9F%AD%E7%89%87.mp4' },
+  { title: '是我', type: 'video', src: '/media/%E3%80%8A%E6%98%AF%E6%88%91%E3%80%8B.mp4' },
+  { title: '胡雪岩', type: 'video', src: '/media/%E3%80%8A%E8%83%A1%E9%9B%AA%E5%B2%A9%E3%80%8B.mp4' },
+  { title: '未結案', type: 'doc', src: 'weijiean.txt' },
+  { title: '子彈芭蕾', type: 'video', src: '/media/%E5%89%AA%E8%BE%91%E4%BD%9C%E5%93%81.mp4' }
+];
+
+const modalOverlay = document.getElementById('modal-overlay');
+const modalTitle = document.getElementById('modal-title');
+const modalVideo = document.getElementById('modal-video');
+const modalDoc = document.getElementById('modal-doc');
+
+function openModal(index) {
+  const data = cardData[index];
+  if (!data) return;
+
+  modalTitle.textContent = data.title;
+  modalVideo.style.display = 'none';
+  modalDoc.style.display = 'none';
+  modalVideo.pause();
+  modalVideo.src = '';
+
+  if (data.type === 'doc') {
+    fetch(data.src)
+      .then(r => r.text())
+      .then(text => {
+        modalDoc.textContent = text;
+        modalDoc.style.display = '';
+        modalOverlay.classList.add('open');
+      })
+      .catch(() => {
+        modalDoc.textContent = '文件載入失敗';
+        modalDoc.style.display = '';
+        modalOverlay.classList.add('open');
+      });
+  } else {
+    modalVideo.onerror = null;
+    modalVideo.onloadeddata = null;
+    modalVideo.onerror = function() {
+      modalDoc.textContent = '影片尚未上傳\n\n請聯繫作者觀看完整作品\n2456653141@qq.com';
+      modalDoc.style.display = '';
+      modalVideo.style.display = 'none';
+    };
+    modalVideo.src = data.src;
+    modalVideo.style.display = '';
+    modalOverlay.classList.add('open');
+    modalVideo.play().catch(function() {});
+  }
+}
+
+function closeModal() {
+  modalVideo.pause();
+  modalVideo.src = '';
+  modalOverlay.classList.remove('open');
+}
+
+modalOverlay.addEventListener('click', function(e) {
+  if (e.target === modalOverlay) closeModal();
+});
+
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape' && modalOverlay.classList.contains('open')) closeModal();
+});
+
+document.querySelectorAll('.card').forEach(function(card, i) {
+  card.addEventListener('click', function() { openModal(i); });
+});
+</script>
+
+</body>
+</html>
