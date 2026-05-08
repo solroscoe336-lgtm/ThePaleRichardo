@@ -938,15 +938,15 @@ window.addEventListener('scroll', () => {
 
 // === Detail Modal ===
 const cardData = [
-  { title: '一檐藏匠心，一脈照古今', type: 'bilibili', bvid: 'BV18AdPBAEBk', page: 8 },
-  { title: '光的直線傳播', type: 'bilibili', bvid: 'BV18AdPBAEBk', page: 2 },
-  { title: '據鞍顧盼', type: 'bilibili', bvid: 'BV18AdPBAEBk', page: 4 },
-  { title: '坂本龍一：終曲', type: 'bilibili', bvid: 'BV18AdPBAEBk', page: 6 },
-  { title: '禮物', type: 'bilibili', bvid: 'BV18AdPBAEBk', page: 5 },
-  { title: '是我', type: 'bilibili', bvid: 'BV18AdPBAEBk', page: 7 },
-  { title: '胡雪岩', type: 'bilibili', bvid: 'BV18AdPBAEBk', page: 3 },
+  { title: '一檐藏匠心，一脈照古今', type: 'bilibili', bvid: 'BV18AdPBAEBk', cid: '38165874405' },
+  { title: '光的直線傳播', type: 'bilibili', bvid: 'BV18AdPBAEBk', cid: '38164891653' },
+  { title: '據鞍顧盼', type: 'bilibili', bvid: 'BV18AdPBAEBk', cid: '38165218471' },
+  { title: '坂本龍一：終曲', type: 'bilibili', bvid: 'BV18AdPBAEBk', cid: '38165611006' },
+  { title: '禮物', type: 'bilibili', bvid: 'BV18AdPBAEBk', cid: '38165221197' },
+  { title: '是我', type: 'bilibili', bvid: 'BV18AdPBAEBk', cid: '38165744378' },
+  { title: '胡雪岩', type: 'bilibili', bvid: 'BV18AdPBAEBk', cid: '38165154642' },
   { title: '未結案', type: 'doc', src: 'weijiean.txt' },
-  { title: '子彈芭蕾', type: 'bilibili', bvid: 'BV18AdPBAEBk', page: 9 }
+  { title: '子彈芭蕾', type: 'bilibili', bvid: 'BV18AdPBAEBk', cid: '38166138196' }
 ];
 
 const modalOverlay = document.getElementById('modal-overlay');
@@ -982,7 +982,7 @@ function openModal(index) {
       });
   } else if (data.type === 'bilibili') {
     biliIframe = document.createElement('iframe');
-    biliIframe.src = '//player.bilibili.com/player.html?bvid=' + data.bvid + '&page=' + data.page + '&autoplay=1';
+    biliIframe.src = '//player.bilibili.com/player.html?bvid=' + data.bvid + '&cid=' + data.cid + '&autoplay=1';
     biliIframe.allow = 'autoplay; fullscreen';
     biliIframe.allowFullscreen = true;
     biliIframe.style.cssText = 'width:100%; aspect-ratio:16/9; border:none; border-radius:8px;';
